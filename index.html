@@ -1,0 +1,237 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Bauman Open</title>
+  <link rel="stylesheet" href="styles.css" />
+  <style>
+    .page { display: none; }
+    .page.show { display: block; }
+  </style>
+</head>
+<body>
+  <nav class="topbar">
+    <span class="logo">Bauman Open</span>
+    <div class="nav-links">
+      <button type="button" class="nav-btn" onclick="go('home')">Главная</button>
+      <button type="button" class="nav-btn" onclick="go('schedule')">Расписание</button>
+      <button type="button" class="nav-btn" onclick="go('teams')">Команды</button>
+      <button type="button" class="nav-btn" id="nav-account-btn" onclick="go('account')">Аккаунт</button>
+    </div>
+  </nav>
+
+  <!-- HOME -->
+  <section id="home" class="page show">
+    <header class="hero">
+      <p class="eyebrow">Киберспортивный турнир · 2026</p>
+      <h1>Bauman Open</h1>
+      <p class="subtitle">CS2 · Dota 2 · Valorant<br>Турнир для студентов МГТУ и московских вузов</p>
+      <div class="hero-actions">
+        <a class="btn" id="yandex-form-link" href="https://forms.yandex.ru/" target="_blank" rel="noopener">Зарегистрировать команду</a>
+        <button type="button" class="btn outline" onclick="go('schedule')">Смотреть расписание</button>
+      </div>
+    </header>
+    <main class="page-main">
+      <div class="card">
+        <h2>Зачем приходить</h2>
+        <p>Узнай даты и формат, посмотри команды и расписание, подай заявку через форму. В аккаунте можно указать свои игры и состав команды.</p>
+      </div>
+      <div class="card">
+        <h2>Даты и формат</h2>
+        <div class="stats">
+          <div class="stat"><div class="stat-num">15–16</div><div class="stat-desc">марта 2026</div></div>
+          <div class="stat"><div class="stat-num">Онлайн</div><div class="stat-desc">отбор + LAN-финал</div></div>
+          <div class="stat"><div class="stat-num">5+1</div><div class="stat-desc">состав</div></div>
+          <div class="stat"><div class="stat-num">3</div><div class="stat-desc">игры</div></div>
+        </div>
+      </div>
+    </main>
+  </section>
+
+  <!-- SCHEDULE -->
+  <section id="schedule" class="page">
+    <main class="page-main">
+      <div class="card">
+        <h2>Расписание</h2>
+        <div class="schedule-filters">
+          <label for="game-filter">Игра</label>
+          <select id="game-filter" onchange="renderMatches()">
+            <option value="">Все игры</option>
+            <option value="CS2">CS2</option>
+            <option value="Dota 2">Dota 2</option>
+            <option value="Valorant">Valorant</option>
+          </select>
+        </div>
+        <ul id="match-list" class="match-list"></ul>
+        <p id="match-status" class="hint"></p>
+      </div>
+    </main>
+  </section>
+
+  <!-- TEAMS -->
+  <section id="teams" class="page">
+    <main class="page-main">
+      <div class="card">
+        <h2>Команды</h2>
+        <div id="team-grid" class="team-grid"></div>
+      </div>
+    </main>
+  </section>
+
+  <!-- ACCOUNT -->
+  <section id="account" class="page">
+    <main class="page-main">
+
+      <div id="account-choice" class="card">
+        <h2>Аккаунт</h2>
+        <p class="card-lead">Войди или создай аккаунт игрока. Админ входит тем же экраном — по своей почте и паролю.</p>
+        <div class="choice-actions">
+          <button type="button" class="btn full" onclick="showLogin()">Войти</button>
+          <button type="button" class="btn outline full" onclick="showRegister()">Создать аккаунт</button>
+        </div>
+        <p class="hint">Данные хранятся в браузере (localStorage). На GitHub Pages серверной базы нет — у каждого устройства свой набор аккаунтов.</p>
+      </div>
+
+      <div id="account-login" class="card" hidden>
+        <h2>Вход</h2>
+        <form onsubmit="return doLogin(event)">
+          <div class="form">
+            <div class="field"><label>Email</label><input id="login-email" type="email" required placeholder="you@mail.ru"></div>
+            <div class="field"><label>Пароль</label><input id="login-pass" type="password" required minlength="4"></div>
+            <button type="submit" class="btn full">Войти</button>
+            <button type="button" class="btn outline full" onclick="showAccountChoice()">Назад</button>
+          </div>
+        </form>
+        <p id="login-msg" class="hint"></p>
+      </div>
+
+      <div id="account-register" class="card" hidden>
+        <h2>Регистрация игрока</h2>
+        <form onsubmit="return doRegister(event)">
+          <div class="form">
+            <div class="field"><label>Имя</label><input id="reg-name" type="text" required></div>
+            <div class="field"><label>Email</label><input id="reg-email" type="email" required></div>
+            <div class="field"><label>Пароль</label><input id="reg-pass" type="password" required minlength="4"></div>
+            <button type="submit" class="btn full">Создать аккаунт</button>
+            <button type="button" class="btn outline full" onclick="showAccountChoice()">Назад</button>
+          </div>
+        </form>
+        <p id="register-msg" class="hint"></p>
+      </div>
+
+      <!-- PLAYER PROFILE -->
+      <div id="account-profile" hidden>
+        <div class="card">
+          <div class="profile-banner" id="profile-banner">Вы вошли как игрок</div>
+          <h2 id="profile-title">Профиль</h2>
+          <p class="profile-name" id="profile-name"></p>
+          <p class="hint" id="profile-email"></p>
+          <button type="button" class="btn outline full" onclick="doLogout()">Выйти</button>
+        </div>
+
+        <div class="card" id="player-panel">
+          <h2>Мои игры и команда</h2>
+          <form onsubmit="return savePlayerProfile(event)">
+            <div class="form">
+              <div class="field">
+                <label>Игры, в которых могу участвовать</label>
+                <div class="check-row">
+                  <label class="check"><input type="checkbox" id="can-cs2" value="CS2"> CS2</label>
+                  <label class="check"><input type="checkbox" id="can-dota" value="Dota 2"> Dota 2</label>
+                  <label class="check"><input type="checkbox" id="can-val" value="Valorant"> Valorant</label>
+                </div>
+              </div>
+              <div class="field">
+                <label>Уже записан в игры</label>
+                <div class="check-row">
+                  <label class="check"><input type="checkbox" id="reg-cs2" value="CS2"> CS2</label>
+                  <label class="check"><input type="checkbox" id="reg-dota" value="Dota 2"> Dota 2</label>
+                  <label class="check"><input type="checkbox" id="reg-val" value="Valorant"> Valorant</label>
+                </div>
+              </div>
+              <div class="field"><label>Название команды</label><input id="player-team" type="text" placeholder="Bauman Force"></div>
+              <div class="field"><label>Состав команды (через запятую)</label><input id="player-roster" type="text" placeholder="Иванов, Петров, Сидоров"></div>
+              <div class="field"><label>Контакт капитана</label><input id="player-captain-contact" type="text" placeholder="@telegram или email"></div>
+              <button type="submit" class="btn full">Сохранить профиль</button>
+            </div>
+          </form>
+          <p id="player-msg" class="hint"></p>
+        </div>
+
+        <!-- ADMIN PANEL inside account when admin -->
+        <div id="admin-panel" hidden>
+          <div class="card">
+            <h2>Админ · команды</h2>
+            <div id="admin-teams" class="admin-list"></div>
+            <form onsubmit="return addTeam(event)">
+              <div class="form">
+                <div class="field"><label>Название</label><input id="admin-team-name" required></div>
+                <div class="field"><label>Игра</label>
+                  <select id="admin-team-game"><option>CS2</option><option>Dota 2</option><option>Valorant</option></select>
+                </div>
+                <button type="submit" class="btn full">Добавить команду</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="card">
+            <h2>Админ · матчи</h2>
+            <div id="admin-matches" class="admin-list"></div>
+            <form onsubmit="return addMatch(event)">
+              <div class="form">
+                <div class="field"><label>Игра</label>
+                  <select id="admin-match-game"><option>CS2</option><option>Dota 2</option><option>Valorant</option></select>
+                </div>
+                <div class="field"><label>Команда 1</label><input id="admin-match-home" required></div>
+                <div class="field"><label>Команда 2</label><input id="admin-match-away" required></div>
+                <div class="field"><label>Стадия</label><input id="admin-match-stage" required placeholder="Группа A"></div>
+                <div class="field"><label>Время</label><input id="admin-match-time" required placeholder="15 марта · 12:00"></div>
+                <button type="submit" class="btn full">Добавить матч</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="card">
+            <h2>Админ · редактировать матч</h2>
+            <form onsubmit="return editMatch(event)">
+              <div class="form">
+                <div class="field"><label>ID матча</label><input id="edit-match-id" type="number" required placeholder="Смотри в списке выше"></div>
+                <div class="field"><label>Игра</label>
+                  <select id="edit-match-game"><option>CS2</option><option>Dota 2</option><option>Valorant</option></select>
+                </div>
+                <div class="field"><label>Команда 1</label><input id="edit-match-home" required></div>
+                <div class="field"><label>Команда 2</label><input id="edit-match-away" required></div>
+                <div class="field"><label>Стадия</label><input id="edit-match-stage" required></div>
+                <div class="field"><label>Время</label><input id="edit-match-time" required></div>
+                <button type="submit" class="btn full">Сохранить изменения</button>
+              </div>
+            </form>
+            <p id="edit-msg" class="hint"></p>
+          </div>
+
+          <div class="card">
+            <h2>Админ · ссылка на Яндекс.Форму</h2>
+            <form onsubmit="return saveFormUrl(event)">
+              <div class="form">
+                <div class="field"><label>URL</label><input id="admin-form-url" type="url" placeholder="https://forms.yandex.ru/..."></div>
+                <button type="submit" class="btn full">Сохранить</button>
+              </div>
+            </form>
+          </div>
+        </div>
+      </div>
+    </main>
+  </section>
+
+  <footer>
+    <p class="footer-label">Команда проекта · Bauman Squad</p>
+    <div class="crew">
+      <span><b>Дмитриев Александр</b> — разработчик</span>
+      <span><b>Климова Любава</b> — дизайнер, редактор</span>
+    </div>
+  </footer>
+
+  <script src="script.js"></script>
+</body>
+</html>
