@@ -1,8 +1,3 @@
-/* Bauman Open
-   Admin login: admin@bauman.open / bauman2026
-   Data lives in localStorage (works on GitHub Pages per browser).
-*/
-
 var ADMIN_EMAIL = "admin@bauman.open";
 var ADMIN_PASSWORD = "bauman2026";
 var nextId = 100;
@@ -28,33 +23,31 @@ var defaultMatches = [
 function loadJSON(key, fallback) {
   try {
     var raw = localStorage.getItem(key);
-    if (!raw) return fallback;
-    return JSON.parse(raw);
-  } catch (e) {
-    return fallback;
-  }
+    return raw ? JSON.parse(raw) : fallback;
+  } catch (e) { return fallback; }
 }
-
-function saveJSON(key, value) {
-  localStorage.setItem(key, JSON.stringify(value));
-}
+function saveJSON(key, value) { localStorage.setItem(key, JSON.stringify(value)); }
 
 var teams = loadJSON("bo_teams", defaultTeams);
 var matches = loadJSON("bo_matches", defaultMatches);
+var applications = loadJSON("bo_apps", []);
 
 function saveTeams() { saveJSON("bo_teams", teams); }
 function saveMatches() { saveJSON("bo_matches", matches); }
+function saveApps() { saveJSON("bo_apps", applications); }
 
 function go(name) {
-  var ids = ["home", "schedule", "teams", "account"];
+  var ids = ["home", "schedule", "teams", "register", "account"];
   for (var i = 0; i < ids.length; i++) {
     var el = document.getElementById(ids[i]);
     if (!el) continue;
-    if (ids[i] === name) el.classList.add("show");
-    else el.classList.remove("show");
+    el.classList.toggle("show", ids[i] === name);
   }
   window.scrollTo(0, 0);
   if (name === "account") refreshAccountView();
+  if (name === "register") renderApplications();
+  if (name === "teams") renderTeams();
+  if (name === "schedule") renderMatches();
 }
 
 function renderTeams() {
@@ -62,14 +55,12 @@ function renderTeams() {
   var adminList = document.getElementById("admin-teams");
   grid.innerHTML = "";
   if (adminList) adminList.innerHTML = "";
-
   for (var i = 0; i < teams.length; i++) {
     (function (team) {
       var card = document.createElement("div");
       card.className = "team-card";
       card.innerHTML = '<span class="game-tag">' + team.game + "</span><strong>" + team.name + "</strong>";
       grid.appendChild(card);
-
       if (adminList) {
         var row = document.createElement("div");
         row.className = "admin-row";
@@ -93,18 +84,16 @@ function renderTeams() {
 function renderMatches() {
   var list = document.getElementById("match-list");
   var adminList = document.getElementById("admin-matches");
-  var filterEl = document.getElementById("game-filter");
-  var filter = filterEl ? filterEl.value : "";
+  var filter = document.getElementById("game-filter").value;
   list.innerHTML = "";
   if (adminList) adminList.innerHTML = "";
   var visible = 0;
-
   for (var i = 0; i < matches.length; i++) {
     (function (m) {
       if (adminList) {
         var row = document.createElement("div");
         row.className = "admin-row";
-        row.innerHTML = "<span>#" + m.id + " · " + m.game + ": " + m.home + " vs " + m.away + " · " + m.time + "</span>";
+        row.innerHTML = "<span>#" + m.id + " · " + m.game + ": " + m.home + " vs " + m.away + "</span>";
         var del = document.createElement("button");
         del.type = "button";
         del.className = "btn-del";
@@ -117,7 +106,6 @@ function renderMatches() {
         row.appendChild(del);
         adminList.appendChild(row);
       }
-
       if (filter && m.game !== filter) return;
       visible++;
       var li = document.createElement("li");
@@ -129,23 +117,120 @@ function renderMatches() {
       list.appendChild(li);
     })(matches[i]);
   }
+  document.getElementById("match-status").textContent = visible ? "Матчей: " + visible : "Матчи не найдены";
+}
 
-  var status = document.getElementById("match-status");
-  if (status) status.textContent = visible ? "Матчей: " + visible : "Матчи не найдены";
+function renderApplications() {
+  var box = document.getElementById("applications-list");
+  var adminBox = document.getElementById("admin-apps");
+  if (box) box.innerHTML = "";
+  if (adminBox) adminBox.innerHTML = "";
+  if (!applications.length) {
+    if (box) box.innerHTML = '<p class="hint">Пока заявок нет.</p>';
+    if (adminBox) adminBox.innerHTML = '<p class="hint">Пока заявок нет.</p>';
+    return;
+  }
+  for (var i = 0; i < applications.length; i++) {
+    (function (app) {
+      var html = "<span><b>" + app.team + "</b> · " + app.game + " · " + app.captain + " · " + app.contact + "</span>";
+      if (box) {
+        var row = document.createElement("div");
+        row.className = "admin-row";
+        row.innerHTML = html;
+        box.appendChild(row);
+      }
+      if (adminBox) {
+        var row2 = document.createElement("div");
+        row2.className = "admin-row";
+        row2.innerHTML = html;
+        var add = document.createElement("button");
+        add.type = "button";
+        add.className = "btn-del";
+        add.style.borderColor = "#166534";
+        add.style.color = "#86efac";
+        add.textContent = "В список";
+        add.onclick = function () {
+          teams.push({ id: nextId++, name: app.team, game: app.game });
+          saveTeams();
+          applications = applications.filter(function (a) { return a.id !== app.id; });
+          saveApps();
+          renderTeams();
+          renderApplications();
+        };
+        row2.appendChild(add);
+        adminBox.appendChild(row2);
+      }
+    })(applications[i]);
+  }
+}
+
+function submitTeamReg(e) {
+  e.preventDefault();
+  var app = {
+    id: nextId++,
+    team: document.getElementById("reg-team-name").value.trim(),
+    game: document.getElementById("reg-team-game").value,
+    captain: document.getElementById("reg-captain").value.trim(),
+    contact: document.getElementById("reg-contact").value.trim(),
+    roster: document.getElementById("reg-roster").value.trim()
+  };
+  applications.push(app);
+  saveApps();
+  // also add to public teams list immediately for demo
+  teams.push({ id: nextId++, name: app.team, game: app.game });
+  saveTeams();
+  e.target.reset();
+  document.getElementById("reg-team-msg").textContent = "Заявка сохранена. Команда добавлена в список.";
+  renderApplications();
+  renderTeams();
+  return false;
+}
+
+function shuffle(arr) {
+  var a = arr.slice();
+  for (var i = a.length - 1; i > 0; i--) {
+    var j = Math.floor(Math.random() * (i + 1));
+    var t = a[i]; a[i] = a[j]; a[j] = t;
+  }
+  return a;
+}
+
+function runDraw(e) {
+  e.preventDefault();
+  var game = document.getElementById("draw-game").value;
+  var stage = document.getElementById("draw-stage").value.trim();
+  var time = document.getElementById("draw-time").value.trim();
+  var pool = teams.filter(function (t) { return t.game === game; });
+  var msg = document.getElementById("draw-msg");
+  if (pool.length < 2) {
+    msg.textContent = "Нужно минимум 2 команды в этой дисциплине.";
+    return false;
+  }
+  var shuffled = shuffle(pool);
+  var created = 0;
+  for (var i = 0; i + 1 < shuffled.length; i += 2) {
+    matches.push({
+      id: nextId++,
+      game: game,
+      home: shuffled[i].name,
+      away: shuffled[i + 1].name,
+      stage: stage,
+      time: time
+    });
+    created++;
+  }
+  saveMatches();
+  renderMatches();
+  var rest = shuffled.length % 2 === 1 ? " Одна команда без пары: " + shuffled[shuffled.length - 1].name + "." : "";
+  msg.textContent = "Создано матчей: " + created + "." + rest;
+  return false;
 }
 
 function getUsers() { return loadJSON("bo_users", []); }
-function saveUsers(users) { saveJSON("bo_users", users); }
-
+function saveUsers(u) { saveJSON("bo_users", u); }
 function getSession() { return loadJSON("bo_session", null); }
-function setSession(user) {
-  if (user) saveJSON("bo_session", user);
-  else localStorage.removeItem("bo_session");
-}
-
-function isAdminUser(user) {
-  return user && user.email === ADMIN_EMAIL;
-}
+function setSession(u) { if (u) saveJSON("bo_session", u); else localStorage.removeItem("bo_session"); }
+function isAdmin(u) { return u && u.email === ADMIN_EMAIL; }
 
 function showAccountChoice() {
   document.getElementById("account-choice").hidden = false;
@@ -153,7 +238,6 @@ function showAccountChoice() {
   document.getElementById("account-register").hidden = true;
   document.getElementById("account-profile").hidden = true;
 }
-
 function showLogin() {
   document.getElementById("account-choice").hidden = true;
   document.getElementById("account-login").hidden = false;
@@ -161,7 +245,6 @@ function showLogin() {
   document.getElementById("account-profile").hidden = true;
   document.getElementById("login-msg").textContent = "";
 }
-
 function showRegister() {
   document.getElementById("account-choice").hidden = true;
   document.getElementById("account-login").hidden = true;
@@ -176,9 +259,9 @@ function fillPlayerForm(user) {
   document.getElementById("can-cs2").checked = can.indexOf("CS2") !== -1;
   document.getElementById("can-dota").checked = can.indexOf("Dota 2") !== -1;
   document.getElementById("can-val").checked = can.indexOf("Valorant") !== -1;
-  document.getElementById("reg-cs2").checked = reg.indexOf("CS2") !== -1;
-  document.getElementById("reg-dota").checked = reg.indexOf("Dota 2") !== -1;
-  document.getElementById("reg-val").checked = reg.indexOf("Valorant") !== -1;
+  document.getElementById("in-cs2").checked = reg.indexOf("CS2") !== -1;
+  document.getElementById("in-dota").checked = reg.indexOf("Dota 2") !== -1;
+  document.getElementById("in-val").checked = reg.indexOf("Valorant") !== -1;
   document.getElementById("player-team").value = user.teamName || "";
   document.getElementById("player-roster").value = user.roster || "";
   document.getElementById("player-captain-contact").value = user.captainContact || "";
@@ -189,60 +272,43 @@ function showProfile(user) {
   document.getElementById("account-login").hidden = true;
   document.getElementById("account-register").hidden = true;
   document.getElementById("account-profile").hidden = false;
-
   document.getElementById("profile-name").textContent = user.name;
   document.getElementById("profile-email").textContent = user.email;
   document.getElementById("nav-account-btn").textContent = user.name;
-
-  var admin = isAdminUser(user);
-  document.getElementById("profile-banner").textContent = admin
-    ? "Вы вошли как администратор"
-    : "Вы вошли как игрок";
+  var admin = isAdmin(user);
+  document.getElementById("profile-banner").textContent = admin ? "Вы вошли как администратор" : "Вы вошли как игрок";
   document.getElementById("profile-title").textContent = admin ? "Админ-профиль" : "Профиль игрока";
-
   document.getElementById("player-panel").hidden = admin;
   document.getElementById("admin-panel").hidden = !admin;
-
   if (!admin) fillPlayerForm(user);
   if (admin) {
     renderTeams();
     renderMatches();
+    renderApplications();
   }
 }
 
 function refreshAccountView() {
   var session = getSession();
-  if (session) {
-    var users = getUsers();
-    var full = null;
-    for (var i = 0; i < users.length; i++) {
-      if (users[i].email === session.email) full = users[i];
-    }
-    if (session.email === ADMIN_EMAIL) {
-      showProfile({ name: "Админ", email: ADMIN_EMAIL, role: "admin" });
-      return;
-    }
-    if (full) showProfile(full);
-    else showProfile(session);
-  } else {
+  if (!session) {
     document.getElementById("nav-account-btn").textContent = "Аккаунт";
     showAccountChoice();
+    return;
   }
+  var users = getUsers();
+  var full = null;
+  for (var i = 0; i < users.length; i++) {
+    if (users[i].email === session.email) full = users[i];
+  }
+  showProfile(full || session);
 }
 
 function ensureAdminUser() {
   var users = getUsers();
-  var exists = false;
-  for (var i = 0; i < users.length; i++) {
-    if (users[i].email === ADMIN_EMAIL) exists = true;
-  }
-  if (!exists) {
-    users.push({
-      name: "Админ",
-      email: ADMIN_EMAIL,
-      pass: ADMIN_PASSWORD,
-      role: "admin"
-    });
+  var ok = false;
+  for (var i = 0; i < users.length; i++) if (users[i].email === ADMIN_EMAIL) ok = true;
+  if (!ok) {
+    users.push({ name: "Админ", email: ADMIN_EMAIL, pass: ADMIN_PASSWORD, role: "admin" });
     saveUsers(users);
   }
 }
@@ -252,12 +318,10 @@ function doRegister(e) {
   var name = document.getElementById("reg-name").value.trim();
   var email = document.getElementById("reg-email").value.trim().toLowerCase();
   var pass = document.getElementById("reg-pass").value;
-
   if (email === ADMIN_EMAIL) {
     document.getElementById("register-msg").textContent = "Этот email зарезервирован.";
     return false;
   }
-
   var users = getUsers();
   for (var i = 0; i < users.length; i++) {
     if (users[i].email === email) {
@@ -265,31 +329,19 @@ function doRegister(e) {
       return false;
     }
   }
-
-  var user = {
-    name: name,
-    email: email,
-    pass: pass,
-    role: "player",
-    canPlay: [],
-    registered: [],
-    teamName: "",
-    roster: "",
-    captainContact: ""
-  };
+  var user = { name: name, email: email, pass: pass, role: "player", canPlay: [], registered: [], teamName: "", roster: "", captainContact: "" };
   users.push(user);
   saveUsers(users);
   setSession({ name: name, email: email });
-  document.getElementById("register-msg").textContent = "Аккаунт создан.";
   showProfile(user);
   return false;
 }
 
 function doLogin(e) {
   e.preventDefault();
+  ensureAdminUser();
   var email = document.getElementById("login-email").value.trim().toLowerCase();
   var pass = document.getElementById("login-pass").value;
-  ensureAdminUser();
   var users = getUsers();
   var found = null;
   for (var i = 0; i < users.length; i++) {
@@ -300,7 +352,6 @@ function doLogin(e) {
     return false;
   }
   setSession({ name: found.name, email: found.email });
-  document.getElementById("login-msg").textContent = "Вход выполнен.";
   showProfile(found);
   return false;
 }
@@ -311,7 +362,7 @@ function doLogout() {
   showAccountChoice();
 }
 
-function selectedGames(ids) {
+function selected(ids) {
   var out = [];
   for (var i = 0; i < ids.length; i++) {
     var el = document.getElementById(ids[i]);
@@ -327,28 +378,22 @@ function savePlayerProfile(e) {
   var users = getUsers();
   for (var i = 0; i < users.length; i++) {
     if (users[i].email === session.email) {
-      users[i].canPlay = selectedGames(["can-cs2", "can-dota", "can-val"]);
-      users[i].registered = selectedGames(["reg-cs2", "reg-dota", "reg-val"]);
+      users[i].canPlay = selected(["can-cs2", "can-dota", "can-val"]);
+      users[i].registered = selected(["in-cs2", "in-dota", "in-val"]);
       users[i].teamName = document.getElementById("player-team").value.trim();
       users[i].roster = document.getElementById("player-roster").value.trim();
       users[i].captainContact = document.getElementById("player-captain-contact").value.trim();
       saveUsers(users);
-      setSession({ name: users[i].name, email: users[i].email });
       document.getElementById("player-msg").textContent = "Профиль сохранён.";
       return false;
     }
   }
-  document.getElementById("player-msg").textContent = "Не удалось сохранить.";
   return false;
 }
 
 function addTeam(e) {
   e.preventDefault();
-  teams.push({
-    id: nextId++,
-    name: document.getElementById("admin-team-name").value.trim(),
-    game: document.getElementById("admin-team-game").value
-  });
+  teams.push({ id: nextId++, name: document.getElementById("admin-team-name").value.trim(), game: document.getElementById("admin-team-game").value });
   saveTeams();
   e.target.reset();
   renderTeams();
@@ -383,43 +428,18 @@ function editMatch(e) {
       matches[i].stage = document.getElementById("edit-match-stage").value.trim();
       matches[i].time = document.getElementById("edit-match-time").value.trim();
       found = true;
-      break;
     }
   }
-  var msg = document.getElementById("edit-msg");
-  if (!found) {
-    msg.textContent = "Матч с таким ID не найден.";
-    return false;
-  }
-  saveMatches();
-  renderMatches();
-  msg.textContent = "Матч #" + id + " обновлён.";
+  document.getElementById("edit-msg").textContent = found ? "Матч обновлён." : "ID не найден.";
+  if (found) { saveMatches(); renderMatches(); }
   return false;
 }
 
-function saveFormUrl(e) {
-  e.preventDefault();
-  var url = document.getElementById("admin-form-url").value.trim();
-  if (url) {
-    localStorage.setItem("bo_form_url", url);
-    document.getElementById("yandex-form-link").href = url;
-  }
-  return false;
-}
-
-// init
 (function () {
   ensureAdminUser();
-
-  var url = localStorage.getItem("bo_form_url");
-  if (url) {
-    document.getElementById("yandex-form-link").href = url;
-    var urlInput = document.getElementById("admin-form-url");
-    if (urlInput) urlInput.value = url;
-  }
-
   renderTeams();
   renderMatches();
+  renderApplications();
   refreshAccountView();
   go("home");
 })();
